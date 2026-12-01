@@ -23,7 +23,10 @@ CREATE TABLE IF NOT EXISTS units (
             'IN_TRANSIT',
             'AT_DISTRIBUTOR',
             'AT_HOSPITAL',
+            'AT_PHARMACY',
             'DISPENSED',
+            'ADMINISTERED',
+            'CONTAINER_DESTROYED',
             'RECALLED'
         )),
     current_custodian_id TEXT,
@@ -82,6 +85,25 @@ CREATE TABLE IF NOT EXISTS incidents (
 
 CREATE INDEX IF NOT EXISTS idx_incidents_status
 ON incidents(status);
+
+CREATE TABLE IF NOT EXISTS recalls (
+    recall_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_no TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    issued_by TEXT NOT NULL,
+    issued_by_role TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE'
+        CHECK (status IN ('ACTIVE', 'CANCELLED')),
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_recalls_batch
+ON recalls(batch_no);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_recall_per_batch
+ON recalls(batch_no)
+WHERE status = 'ACTIVE';
+
 """
 
 
@@ -96,10 +118,43 @@ def get_connection():
     return connection
 
 
+
 def initialize_database():
-    """Create database tables if they do not already exist."""
+    """Create tables and safely migrate existing scan logs."""
     with get_connection() as connection:
         connection.executescript(SCHEMA)
+
+        # Check existing scan_logs columns.
+        columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(scan_logs)"
+            ).fetchall()
+        }
+
+        # Add missing columns without deleting existing records.
+        if "client_scan_id" not in columns:
+            connection.execute(
+                "ALTER TABLE scan_logs ADD COLUMN client_scan_id TEXT"
+            )
+
+        if "signed_payload" not in columns:
+            connection.execute(
+                "ALTER TABLE scan_logs ADD COLUMN signed_payload TEXT"
+            )
+
+        if "synced_at" not in columns:
+            connection.execute(
+                "ALTER TABLE scan_logs ADD COLUMN synced_at TEXT"
+            )
+
+        # A client scan ID can only be synchronized once.
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_scan_client_id
+            ON scan_logs(client_scan_id)
+            WHERE client_scan_id IS NOT NULL
+        """)
+
 
 
 if __name__ == "__main__":
