@@ -19,6 +19,7 @@ private_key*
 secret*
 
 # Databases
+backend/data/
 *.db
 *.sqlite
 *.sqlite3

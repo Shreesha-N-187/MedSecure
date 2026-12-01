@@ -82,3 +82,15 @@ def test_payload_cannot_be_signed_twice():
         assert False, "Expected ValueError"
     except ValueError:
         pass
+def test_modified_signature_is_rejected():
+    private_key, public_key = generate_keypair()
+
+    signed = sign_payload(sample_payload(), private_key)
+
+    signed["signature"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+
+    assert verify_payload(signed, public_key) is False
+def test_non_mapping_payload_is_rejected():
+    _, public_key = generate_keypair()
+
+    assert verify_payload("not-a-payload", public_key) is False
