@@ -16,7 +16,7 @@ venv/
 *.pem
 *.key
 private_key*
-secrets/
+secret*
 
 # Databases
 *.db
@@ -33,3 +33,7 @@ dist/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Test and cache files
+.coverage
+htmlcov/
